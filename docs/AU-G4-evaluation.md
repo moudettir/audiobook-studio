@@ -18,3 +18,6 @@ La voix intégrée Chatterbox et le narrateur généré VoxCPM2 sont des candida
 
 ## Retour auteur — 16 décembre 2026
 Chatterbox V3 : naturel FR 3,5/5 ; AR 4/5. Demande : ralentir légèrement, explorer une référence vocale humaine consentie. Comparer 0,95x et 0,90x par FFmpeg atempo sans changement intentionnel de hauteur. Ne pas valider le moteur avant réécoute. Références privées uniquement, consentement et droits documentés, pas de dépôt public ni artefact public pour les voix personnelles.
+
+## Décision auteur
+Chatterbox validé comme moteur principal de production. Les deux pilotes CPU ont terminé avec succès (AU-G2 49799866294, AU-G3 49799963411). AU-G5 : créer quatre références synthétiques originales via VoxCPM2, les tester en FR/AR via Chatterbox V3. Les vitesses provisoires sont 0,90 narrateur, 1,00 curieux, 0,95 assuré et passante. Validation distincte des voix et de la fidélité encore requise ; aucune imitation de personne réelle sans autorisation.
