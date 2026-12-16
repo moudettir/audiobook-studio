@@ -1,0 +1,64 @@
+name: AU-G5 - Four voices casting
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/casting.yml'
+permissions:
+  contents: read
+concurrency:
+  group: audiobook-casting
+  cancel-in-progress: true
+jobs:
+  audition:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        role: [narrator, curious, assured, passerby]
+    env:
+      OMP_NUM_THREADS: '4'
+      MKL_NUM_THREADS: '4'
+      HF_HUB_DISABLE_TELEMETRY: '1'
+      PIP_NO_CACHE_DIR: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Verify and install CPU base
+        run: |
+          python -m unittest discover -s tests -v
+          python -m pip install torch==2.6.0 torchaudio==2.6.0 --index-url https://download.pytorch.org/whl/cpu
+          if ! command -v ffmpeg >/dev/null 2>&1; then
+            sudo apt-get update -q
+            sudo apt-get install -y --no-install-recommends ffmpeg
+          fi
+          ffmpeg -version
+      - name: Design fictional speaker with VoxCPM2
+        run: |
+          python -m venv --system-site-packages /tmp/vox-env
+          /tmp/vox-env/bin/python -m pip install 'git+https://github.com/OpenBMB/VoxCPM.git@main'
+          /tmp/vox-env/bin/python -m pip freeze > vox-dependencies.txt
+          /tmp/vox-env/bin/python -m studio.casting reference --role "${{ matrix.role }}" --out out
+          rm -rf /tmp/vox-env
+      - name: Render Chatterbox auditions
+        run: |
+          python -m venv --system-site-packages /tmp/chatter-env
+          /tmp/chatter-env/bin/python -m pip install 'git+https://github.com/resemble-ai/chatterbox.git@master'
+          /tmp/chatter-env/bin/python -m pip freeze > chatter-dependencies.txt
+          /tmp/chatter-env/bin/python -m studio.casting audition --role "${{ matrix.role }}" --out out
+      - name: Retain results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: casting-${{ matrix.role }}
+          path: |
+            out/
+            *-dependencies.txt
+          if-no-files-found: warn
+          retention-days: 3
