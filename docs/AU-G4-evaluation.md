@@ -15,3 +15,6 @@ Run 49799071255 : WAV FR et AR générés sur CPU ; conversion MP3 échouée car
 - Chatterbox corrigé : https://github.com/moudettir/audiobook-studio/actions/runs/49799866294
 - VoxCPM2 : https://github.com/moudettir/audiobook-studio/actions/runs/49799963411
 La voix intégrée Chatterbox et le narrateur généré VoxCPM2 sont des candidats, pas un casting définitif.
+
+## Retour auteur — 16 décembre 2026
+Chatterbox V3 : naturel FR 3,5/5 ; AR 4/5. Demande : ralentir légèrement, explorer une référence vocale humaine consentie. Comparer 0,95x et 0,90x par FFmpeg atempo sans changement intentionnel de hauteur. Ne pas valider le moteur avant réécoute. Références privées uniquement, consentement et droits documentés, pas de dépôt public ni artefact public pour les voix personnelles.
