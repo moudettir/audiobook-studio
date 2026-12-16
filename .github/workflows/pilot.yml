@@ -1,0 +1,55 @@
+name: AU-G2 - Neural CPU pilot
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/pilot.yml'
+permissions:
+  contents: read
+concurrency:
+  group: audiobook-pilot
+  cancel-in-progress: true
+jobs:
+  pilot:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        lang: [fr, ar]
+    env:
+      OMP_NUM_THREADS: '4'
+      MKL_NUM_THREADS: '4'
+      HF_HUB_DISABLE_TELEMETRY: '1'
+      PIP_NO_CACHE_DIR: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Verify runner and unit tests
+        run: |
+          free -h
+          df -h
+          python -m unittest discover -s tests -v
+      - name: Install CPU PyTorch and neural engine
+        run: |
+          python -m pip install torch==2.6.0 torchaudio==2.6.0 --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install 'git+https://github.com/resemble-ai/chatterbox.git@master'
+          python -m pip check
+          python -m pip freeze > dependencies.txt
+          ffmpeg -version | head -n 1
+      - name: Generate sample
+        run: python -m studio.pilot --lang "${{ matrix.lang }}" --out out
+      - name: Retain results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: chatterbox-v3-${{ matrix.lang }}
+          path: |
+            out/
+            dependencies.txt
+          if-no-files-found: warn
+          retention-days: 3
