@@ -40,10 +40,10 @@ def main():
         elapsed = time.monotonic()-t
         meta = inspect_wav(path)
         meta.update(file=path.name,text=text,generation_seconds=round(elapsed,2),rtf=round(elapsed/meta["seconds"],2))
-        subprocess.run(["ffmpeg","-nostdin","-hide_banner","-loglevel","error","-y","-i",str(path),"-codec:a","libmp3lame","-b:a","128k",str(path.with_suffix(".mp3"))],check=True)
         report["clips"].append(meta)
         (a.out/"report.json").write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding="utf-8")
         print(json.dumps(meta,ensure_ascii=False),flush=True)
+        subprocess.run(["ffmpeg","-nostdin","-hide_banner","-loglevel","error","-y","-i",str(path),"-codec:a","libmp3lame","-b:a","128k",str(path.with_suffix(".mp3"))],check=True)
 
 if __name__ == "__main__":
     main()
