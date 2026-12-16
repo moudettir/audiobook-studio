@@ -1,0 +1,88 @@
+name: AU-G5-P2 - Private narrator audition
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: private-narrator-audition
+  cancel-in-progress: false
+jobs:
+  audition:
+    if: github.event.repository.private == true
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      OMP_NUM_THREADS: '2'
+      MKL_NUM_THREADS: '2'
+      HF_HUB_DISABLE_TELEMETRY: '1'
+      PIP_NO_CACHE_DIR: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install tested neural engine
+        run: |
+          python -m pip install torch==2.6.0 torchaudio==2.6.0 --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install 'git+https://github.com/resemble-ai/chatterbox.git@ab55923c27757c90cfcc407baa57dc25a7d25217'
+          python -m pip check
+          if ! command -v ffmpeg >/dev/null 2>&1; then
+            sudo apt-get update -q
+            sudo apt-get install -y --no-install-recommends ffmpeg
+          fi
+      - name: Prepare private references
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          from zipfile import ZipFile
+          import wave
+          d=Path("private-input")
+          d.mkdir(exist_ok=True)
+          with ZipFile("references_auteur_PRIVE.zip") as z:
+              for name in ("Reference_FR_courte.wav","Reference_AR_courte.wav"):
+                  assert 0 < z.getinfo(name).file_size < 4_000_000
+                  (d/name).write_bytes(z.read(name))
+                  with wave.open(str(d/name),"rb") as w:
+                      assert w.getnchannels()==1 and w.getframerate()==24000 and w.getsampwidth()==2
+                      assert 6 <= w.getnframes()/w.getframerate() <= 30
+          PY
+      - name: Generate two private auditions
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import json, subprocess, time, torch, torchaudio
+          from chatterbox.mtl_tts import ChatterboxMultilingualTTS
+          torch.set_num_threads(2)
+          model=ChatterboxMultilingualTTS.from_pretrained(device="cpu",t3_model="v3")
+          texts={"fr":"Parfois, une histoire change de sens lorsque nous prenons le temps de la regarder autrement. Ce que nous croyions certain devient alors une question.","ar":"أَحْيَانًا يَتَغَيَّرُ مَعْنَى الْحِكَايَةِ حِينَ نَتَأَمَّلُهَا مِنْ زَاوِيَةٍ أُخْرَى. وَمَا كُنَّا نَحْسَبُهُ يَقِينًا يُصْبِحُ سُؤَالًا."}
+          out=Path("private-output")
+          out.mkdir(exist_ok=True)
+          report=[]
+          for lang,text in texts.items():
+              torch.manual_seed(2026)
+              start=time.monotonic()
+              with torch.inference_mode():
+                  audio=model.generate(text,language_id=lang,audio_prompt_path=f"private-input/Reference_{lang.upper()}_courte.wav",exaggeration=0.45,cfg_weight=0.35,temperature=0.7)
+              if not torch.isfinite(audio).all() or audio.abs().max().item()<1e-5:
+                  raise RuntimeError("Invalid audio")
+              raw=out/f"narrateur_{lang}.wav"
+              torchaudio.save(str(raw),audio.detach().cpu(),model.sr,encoding="PCM_S",bits_per_sample=16)
+              sec=audio.shape[-1]/model.sr
+              report.append({"lang":lang,"seconds":sec,"generation_seconds":round(time.monotonic()-start,2),"text":text})
+              (out/"report.json").write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding="utf-8")
+              for speed in (0.90,0.95):
+                  subprocess.run(["ffmpeg","-nostdin","-v","error","-y","-i",str(raw),"-af",f"atempo={speed}","-codec:a","libmp3lame","-b:a","128k",str(out/f"narrateur_{lang}_{speed:.2f}.mp3")],check=True)
+          PY
+      - name: Save private results only
+        if: success() && github.event.repository.private == true
+        uses: actions/upload-artifact@v4
+        with:
+          name: private-narrator-auditions
+          path: private-output/
+          if-no-files-found: error
+          retention-days: 1
+      - name: Remove working references
+        if: always()
+        run: rm -rf private-input private-output
