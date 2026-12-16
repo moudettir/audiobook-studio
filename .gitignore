@@ -1,0 +1,11 @@
+__pycache__/
+*.pyc
+.venv/
+out/
+*.wav
+*.mp3
+*.m4b
+*.pdf
+*.tex
+private/
+.env
